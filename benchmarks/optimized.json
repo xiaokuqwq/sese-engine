@@ -1,0 +1,39 @@
+{
+  "mode": "optimized",
+  "storage": {
+    "idx_write_s": 0.010033,
+    "idx_read_s": 0.017867,
+    "gate_write_s": 0.001486,
+    "gate_read_s": 0.001071,
+    "total_s": 0.030456,
+    "postings_verified": 90000,
+    "meta_hits": 1000
+  },
+  "html_parse": {
+    "total_s": 0.017842,
+    "pages": 200,
+    "pages_per_sec": 11209.25,
+    "total_links": 5000,
+    "total_text_chars": 155870
+  },
+  "tokenize": {
+    "total_s": 0.029774,
+    "pages": 200,
+    "pages_per_sec": 6717.16,
+    "total_kws": 19444
+  },
+  "search": {
+    "total_s": 0.009906,
+    "queries": 80,
+    "qps": 8075.55,
+    "total_results": 450
+  },
+  "crawl_e2e": {
+    "total_s": 0.079132,
+    "urls": 120,
+    "ok": 120,
+    "urls_per_sec": 1516.44,
+    "total_kws": 10659
+  },
+  "max_rss_mb": 168.79
+}

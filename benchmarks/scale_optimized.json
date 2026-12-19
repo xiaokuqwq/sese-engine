@@ -1,0 +1,9 @@
+{
+  "gate_5k_write_s": 0.012118,
+  "gate_5k_read_s": 0.006561,
+  "gate_5k_total_s": 0.018679,
+  "search_2k_80q_s": 0.067351,
+  "search_2k_qps": 1187.81,
+  "total_res": 720,
+  "meta_hits": 5000
+}

@@ -1,5 +1,6 @@
 import json
 import math
+from functools import lru_cache
 from pathlib import Path
 from typing import Union
 
@@ -12,14 +13,17 @@ from 配置 import 存储位置, 反向链接基准值
 def _归1化(d):
     q = [v for k, v in d.items() if '/' not in k]
     总能量 = sum(q)
-    倍 = 反向链接基准值/总能量
-    return {k: v*倍 for k, v in d.items()}
+    if 总能量 <= 0:
+        return {}
+    倍 = 反向链接基准值 / 总能量
+    return {k: v * 倍 for k, v in d.items()}
 
 
 def 繁荣表() -> dict:
-    if not (存储位置/'繁荣.json').is_file():
+    p = 存储位置 / '繁荣.json'
+    if not p.is_file():
         return {}
-    with open(存储位置/'繁荣.json', encoding='utf8') as f:
+    with open(p, encoding='utf8') as f:
         d = json.load(f)
     d = _归1化(d)
     for k, v in d.items():
@@ -34,25 +38,39 @@ def 繁荣表() -> dict:
 
 
 def 调整表() -> dict:
-    if not (Path('./data')/'调整.yaml').is_file():
+    p = Path(__file__).resolve().parent / 'data' / '调整.yaml'
+    if not p.is_file():
         return {}
-    with open(Path('./data')/'调整.yaml', encoding='utf8') as f:
-        return yaml.safe_load(f)
+    with open(p, encoding='utf8') as f:
+        return yaml.safe_load(f) or {}
 
 
 def 屏蔽词() -> set:
-    path = Path('./data')/'屏蔽词.json'
+    path = Path(__file__).resolve().parent / 'data' / '屏蔽词.json'
     if not path.is_file():
-        return []
-    return {*json.load(open(path, encoding='utf8'))}
+        return set()
+    with open(path, encoding='utf8') as f:
+        return set(json.load(f))
 
 
 _繁荣表 = 繁荣表()
+
+
+def 重载繁荣表() -> dict:
+    global _繁荣表
+    _繁荣表 = 繁荣表()
+    荣.cache_clear()
+    return _繁荣表
+
+
+@lru_cache(maxsize=65536)
 def 荣(url: str) -> Union[int, float]:
+    if not _繁荣表:
+        return 0
     s = 0
     for i in 分解(url):
         if t := _繁荣表.get(i):
-            l = math.log2(2+t*2) - 1
+            l = math.log2(2 + t * 2) - 1
         else:
             l = 0
         if s == 0:
@@ -60,5 +78,5 @@ def 荣(url: str) -> Union[int, float]:
                 return 0
             s = l
         else:
-            s = l + math.log((s-l)/2+1)
+            s = l + math.log((s - l) / 2 + 1)
     return 0.1 + s

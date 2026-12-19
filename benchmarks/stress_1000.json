@@ -1,0 +1,19 @@
+{
+  "workers": 1000,
+  "total_tasks": 4000,
+  "succeeded": 4000,
+  "errors": 0,
+  "peak_concurrent_workers": 1000,
+  "crawl_parse_tokenize_s": 1.9549,
+  "lmdb_index_flush_s": 0.0548,
+  "total_s": 2.0097,
+  "throughput_pages_per_sec": 1990.31,
+  "total_keywords_extracted": 352880,
+  "total_links_extracted": 100000,
+  "indexed_unique_keys": 296,
+  "indexed_meta_docs": 4000,
+  "sample_key_postings": 800,
+  "fds_before": 5,
+  "fds_after": 5,
+  "max_rss_mb": 134.13
+}

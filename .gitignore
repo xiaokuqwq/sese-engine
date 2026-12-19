@@ -1,1 +1,8 @@
-savedata
+savedata/
+*.log
+打点.json
+__pycache__/
+*.py[cod]
+.venv/
+.venv-baseline/
+.pytest_cache/

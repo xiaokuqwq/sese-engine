@@ -1,4 +1,3 @@
-import json
 import math
 import time
 import random
@@ -7,6 +6,7 @@ import datetime
 from typing import Tuple, Dict, Optional, List, Iterable, Callable
 
 import numpy as np
+import orjson
 import prometheus_client
 
 from utils import 分解
@@ -16,7 +16,10 @@ from 配置 import 存储位置
 from 存储 import 融合之门
 
 
-prometheus_client.start_http_server(14952)
+try:
+    prometheus_client.start_http_server(14952)
+except OSError:
+    pass
 
 
 def ip字符串(ip_list: Optional[List[str]]) -> str:
@@ -26,26 +29,24 @@ def ip字符串(ip_list: Optional[List[str]]) -> str:
 
 
 def 计数() -> Tuple[Dict[str, int], ...]:
-    网站之门 = 融合之门(存储位置/'网站之门')
+    网站之门 = 融合之门(存储位置 / '网站之门')
     子域名个数 = {}
     服务器个数 = {}
     模板个数 = {}
     同ip个数 = {}
     字段覆盖量 = {}
-    关键词个数 = {}
     一级域名个数 = tqdm(desc='一级域名个数')
     for i, (k, v) in tqdm(enumerate(iter(网站之门.items())), desc='计数'):
-        if (i+1) % 100_0000 == 0:
-            模板个数 = {k: v for k, v in 模板个数.items() if v > 1}
-            同ip个数 = {k: v for k, v in 同ip个数.items() if v > 1}
-            服务器个数 = {k: v for k, v in 服务器个数.items() if v > 1}
-            关键词个数 = {k: v for k, v in 关键词个数.items() if v > 1}
+        if (i + 1) % 100_0000 == 0:
+            模板个数 = {mk: mv for mk, mv in 模板个数.items() if mv > 1}
+            同ip个数 = {mk: mv for mk, mv in 同ip个数.items() if mv > 1}
+            服务器个数 = {mk: mv for mk, mv in 服务器个数.items() if mv > 1}
         for a, b in v.items():
             if b:
                 字段覆盖量[a] = 字段覆盖量.get(a, 0) + 1
         超b = 缩(k)
         子域名个数[超b] = 子域名个数.get(超b, 0) + 1
-        一级域名个数.update(len(子域名个数)-一级域名个数.n)
+        一级域名个数.update(len(子域名个数) - 一级域名个数.n)
         if t := v.get('结构'):
             模板个数[t] = 模板个数.get(t, 0) + 1
         if t := v.get('服务器类型'):
@@ -66,24 +67,23 @@ def 计算倍率(k, v, 子域名个数, 模板个数) -> float:
     if not v.get('链接'):
         return 0
     时间 = v.get('最后访问时间', 1640000000)
-    过去天数 = (int(time.time()) - 时间) // (3600*24)
+    过去天数 = (int(time.time()) - 时间) // (3600 * 24)
     if 过去天数 > 180:
         return 0
     时间倍 = 0.99 ** 过去天数
     结构 = v.get('结构')
     超b = 缩(k)
-    个 = max(子域名个数.get(超b, 1), int(模板个数.get(结构, 1)*1.5))
+    个 = max(子域名个数.get(超b, 1), int(模板个数.get(结构, 1) * 1.5))
     if 个 > 1000:
-        if random.random() > 1000/个:
+        if random.random() > 1000 / 个:
             return 0
         个 = 1000
-    域名倍 = 1 / ((max(个, 5)/5) ** 0.6)
-    倍 = 时间倍 * 域名倍
-    return 倍
+    域名倍 = 1 / ((max(个, 5) / 5) ** 0.6)
+    return 时间倍 * 域名倍
 
 
 def 超源(条件: Optional[Callable] = None, *, 子域名个数, 模板个数) -> Iterable[Tuple[str, dict, float]]:
-    网站之门 = 融合之门(存储位置/'网站之门')
+    网站之门 = 融合之门(存储位置 / '网站之门')
     for k, v in 网站之门.items():
         if 条件 and not 条件(v):
             continue
@@ -94,7 +94,7 @@ def 超源(条件: Optional[Callable] = None, *, 子域名个数, 模板个数) 
 
 
 def 复源(d1: Dict[str, float], *, 子域名个数, 模板个数) -> Iterable[Tuple[str, dict, float]]:
-    网站之门 = 融合之门(存储位置/'网站之门')
+    网站之门 = 融合之门(存储位置 / '网站之门')
     for k, r in d1.items():
         if '/' in k:
             continue
@@ -102,11 +102,11 @@ def 复源(d1: Dict[str, float], *, 子域名个数, 模板个数) -> Iterable[T
             倍 = 计算倍率(k, v, 子域名个数, 模板个数)
             if 倍 == 0:
                 continue
-            真倍 = min(2, 倍 * math.log2(2+r))
+            真倍 = min(2, 倍 * math.log2(2 + r))
             yield k, v, 真倍
 
 
-def 超融合(f: Iterable[Tuple[str, dict]], *, 同ip个数, 服务器个数, desc) -> Dict[str, float]:
+def 超融合(f: Iterable[Tuple[str, dict, float]], *, 同ip个数, 服务器个数, desc) -> Dict[str, float]:
     向量化阈值 = 0.21
     服务器表 = {}
     for k, _ in sorted(服务器个数.items(), key=lambda x: -x[1])[:63]:
@@ -116,22 +116,19 @@ def 超融合(f: Iterable[Tuple[str, dict]], *, 同ip个数, 服务器个数, de
     d = {}
     键保留阈值 = 0.02
     for i, (k, v, 倍) in tqdm(enumerate(f), desc=desc):
-        if (i+1) % 20_0000 == 0:
+        if (i + 1) % 20_0000 == 0:
             while len(d) > 100_0000:
-                d = {k: v for k, v in d.items() if v >= 键保留阈值}
+                d = {dk: dv for dk, dv in d.items() if dv >= 键保留阈值}
                 键保留阈值 *= 1.1
-        if (i+1) % 40_0000 == 0:
-            ip来源 = {k: v for k, v in ip来源.items() if v >= 0.04}
+        if (i + 1) % 40_0000 == 0:
+            ip来源 = {ik: iv for ik, iv in ip来源.items() if iv >= 0.04}
         a = v['链接']
         n = len(a)
         xd = {}
-        w = 1/max(n, 50)
+        w = 1 / max(n, 50)
         for url in a:
             for x in 分解(url):
-                if x not in xd:
-                    xd[x] = w
-                else:
-                    xd[x] += w
+                xd[x] = xd.get(x, 0) + w
         ip_str = ip字符串(v.get('ip'))
         服务器 = (v.get('服务器类型', []) + [None])[0]
         服务器编号 = 服务器表.get(服务器, 0)
@@ -140,12 +137,11 @@ def 超融合(f: Iterable[Tuple[str, dict]], *, 同ip个数, 服务器个数, de
             if x not in d:
                 d[x] = w
             else:
-                if d[x] > 0.2:
-                    if ip_str in 同ip个数:
-                        key = f'{x}-{ip_str}'
-                        if ip来源.get(key, 0) > 0.4:
-                            continue
-                        ip来源[key] = ip来源.get(key, 0) + w
+                if d[x] > 0.2 and ip_str in 同ip个数:
+                    key = f'{x}-{ip_str}'
+                    if ip来源.get(key, 0) > 0.4:
+                        continue
+                    ip来源[key] = ip来源.get(key, 0) + w
                 if d[x] > 向量化阈值 and ('/' not in x) and 服务器:
                     if x not in 向量:
                         向量[x] = np.zeros(64, dtype=np.float16)
@@ -155,46 +151,49 @@ def 超融合(f: Iterable[Tuple[str, dict]], *, 同ip个数, 服务器个数, de
                 d[x] += w
     d = {k: v for k, v in d.items() if v > 0.16}
     核 = np.zeros(64, dtype=np.float32)
-    for x, v in 向量.items():
+    for v in 向量.values():
         核 += v
-    核长 = np.linalg.norm(核)
+    核长 = float(np.linalg.norm(核))
     新d = {}
     d_cos = {}
     for k, v in d.items():
         基k = k.split('/')[0]
-        if v > 向量化阈值 and 基k in 向量:
+        if v > 向量化阈值 and 基k in 向量 and 核长 > 0:
             向量基k = 向量[基k].astype(np.float32)
-            cos = np.dot(向量基k, 核) / (np.linalg.norm(向量基k) * 核长)
-            assert cos < 1.01, '太大了，不行'
-            d_cos[基k] = float(cos)
-            新d[k] = max(v * (0.25 + cos*0.75), 向量化阈值)
-        else:
-            新d[k] = v
-    存档(存储位置/(desc+'_cos.json'), d_cos)
+            vnorm = float(np.linalg.norm(向量基k))
+            if vnorm > 0:
+                cos = float(np.dot(向量基k, 核) / (vnorm * 核长))
+                assert cos < 1.01, '太大了，不行'
+                d_cos[基k] = cos
+                新d[k] = max(v * (0.25 + cos * 0.75), 向量化阈值)
+                continue
+        新d[k] = v
+    存档(存储位置 / (desc + '_cos.json'), d_cos)
     return 新d
 
 
 def 存档(path, data):
-    open(path, 'w', encoding='utf8').write(json.dumps(data, ensure_ascii=False, indent=2))
+    with open(path, 'wb') as f:
+        f.write(orjson.dumps(data, option=orjson.OPT_INDENT_2))
 
 
-def 词统计(f: Iterable[Tuple[str, dict]]) -> Dict[str, float]:
+def 词统计(f: Iterable[Tuple[str, dict, float]]) -> Dict[str, int]:
     关键词个数 = {}
     for i, (k, v, 倍) in tqdm(enumerate(f), desc='词统计'):
-        if (i+1) % 50_0000 == 0:
-            关键词个数 = {k: v for k, v in 关键词个数.items() if v >= 1}
+        if (i + 1) % 50_0000 == 0:
+            关键词个数 = {kk: kv for kk, kv in 关键词个数.items() if kv >= 1}
         for 词 in v.get('关键词') or ():
             关键词个数[词] = 关键词个数.get(词, 0) + 倍
-    关键词个数 = {k: int(v) for k, v in 关键词个数.items() if v >= 4}
-    return 关键词个数
+    return {k: int(v) for k, v in 关键词个数.items() if v >= 4}
 
 
 def 刷新():
+    存储位置.mkdir(parents=True, exist_ok=True)
     子域名个数, 模板个数, 同ip个数, 服务器个数 = 计数()
-    存档(存储位置/'子域名个数.json', 子域名个数)
-    存档(存储位置/'模板个数.json', 模板个数)
-    存档(存储位置/'同ip个数.json', 同ip个数)
-    存档(存储位置/'服务器个数.json', 服务器个数)
+    存档(存储位置 / '子域名个数.json', 子域名个数)
+    存档(存储位置 / '模板个数.json', 模板个数)
+    存档(存储位置 / '同ip个数.json', 同ip个数)
+    存档(存储位置 / '服务器个数.json', 服务器个数)
 
     源1 = 超源(lambda x: x.get('https可用'), 子域名个数=子域名个数, 模板个数=模板个数)
     d1 = 超融合(源1, 同ip个数=同ip个数, 服务器个数=服务器个数, desc='计算HTTPS反向链接')
@@ -204,7 +203,7 @@ def 刷新():
     d2 = 超融合(源2, 同ip个数=同ip个数, 服务器个数=服务器个数, desc='计算HTTP反向链接')
 
     ks = {*d1, *d2, *d1a}
-    d = {k: d1.get(k, 0) + d1a.get(k, 0) + min(d1.get(k, 0)*0.5+d2.get(k, 0)*0.1, d2.get(k, 0)) for k in ks}
+    d = {k: d1.get(k, 0) + d1a.get(k, 0) + min(d1.get(k, 0) * 0.5 + d2.get(k, 0) * 0.1, d2.get(k, 0)) for k in ks}
     d = {k: v for k, v in d.items() if v > 0.16}
     d = dict(sorted(d.items()))
 
@@ -212,17 +211,17 @@ def 刷新():
     print(f'繁荣的网页个数: {len(d)}，繁荣的网页总能量: {sum(d.values())}')
     print(f'繁荣的域名个数: {len(q)}，繁荣的域名总能量: {sum(q)}')
 
-    存档(存储位置/'繁荣.json', d)
+    存档(存储位置 / '繁荣.json', d)
 
     关键词个数 = 词统计(超源(lambda x: x.get('https可用'), 子域名个数=子域名个数, 模板个数=模板个数))
-    存档(存储位置/'关键词个数.json', 关键词个数)
+    存档(存储位置 / '关键词个数.json', 关键词个数)
 
 
 if __name__ == '__main__':
     while True:
         now = datetime.datetime.now()
         t = (48 - now.hour + 2) * 3600
-        print('进入休眠，下次预期启动时间:', str(now+datetime.timedelta(seconds=t)))
+        print('进入休眠，下次预期启动时间:', str(now + datetime.timedelta(seconds=t)))
         time.sleep(t)
         try:
             print('=======================\n刷新时间', datetime.datetime.now())
