@@ -10,11 +10,6 @@ import zstandard as zstd
 
 from 类 import 阵
 
-try:
-    import brotli as _brotli
-except ImportError:
-    _brotli = None
-
 _ZSTD_MAGIC = b'\x28\xb5\x2f\xfd'
 _RAW_PREFIX = b'\x00'
 # Only compress payloads > 32 KiB; smaller records stay raw for microsecond zero-copy LMDB reads
@@ -52,8 +47,6 @@ def _decompress(data) -> bytes | memoryview:
         return data[1:]
     if bytes(data[:4]) == _ZSTD_MAGIC:
         return _decompressor().decompress(data)
-    if _brotli is not None:
-        return _brotli.decompress(bytes(data))
     return data
 
 
@@ -66,17 +59,9 @@ def dump2(o: 阵) -> bytes:
     return b'yn0001' + struct.pack(f'<i{n}e', n, *scores) + urls_json
 
 
-def _load1(b) -> 阵:
-    b = bytes(b)
-    n = struct.unpack('i', b[:4])[0]
-    字符串长度 = struct.unpack(f'{n}h', b[4:4 + n * 2])
-    吸0 = struct.unpack(f'{n}e', b[4 + n * 2:4 + n * 4])
-    文hint = ''.join(f'{x}s' for x in 字符串长度)
-    吸1 = [x.decode('utf8') for x in struct.unpack(文hint, b[4 + n * 4:])]
-    return [*zip(吸0, 吸1)]
-
-
-def _load2(b) -> 阵:
+def load(b) -> 阵:
+    if not b:
+        return []
     n = struct.unpack_from('<i', b, 6)[0]
     if n == 0:
         return []
@@ -84,14 +69,6 @@ def _load2(b) -> 阵:
     吸0 = struct.unpack_from(f'<{n}e', b, 10)
     吸1 = orjson.loads(b[end:])
     return [*zip(吸0, 吸1)]
-
-
-def load(b) -> 阵:
-    if not b:
-        return []
-    if bytes(b[:6]) == b'yn0001':
-        return _load2(b)
-    return _load1(b)
 
 
 empty = dump2([])
